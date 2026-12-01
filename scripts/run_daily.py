@@ -228,8 +228,18 @@ def compute_signal(as_of: Optional[str] = None):
     cfg = ATAConfig()
     close = with_retry(lambda: load_prices(universe(), start="2006-01-01", refresh=True))
     vix = load_vix(refresh=False)                 # diagnostics only, never a trade input
-    strat = AdaptiveTrendAllocationStrategy(cfg)
-    res = strat.compute(close.loc[: pd.Timestamp(as_of)] if as_of else close)
+    from scripts.weekly_policy import live_plan
+    if as_of is not None:
+        raise ValueError("live --date override disabled: use offline backtest for historical signals")
+    res, panel, decision_id, eligible = live_plan(close, cfg)
+    res.metadata["weekly_id"] = decision_id
+    res.metadata["execution_session"] = bool(eligible)
+    # Archive precisely the input used for this weekly replay, not a later download.
+    archive = RES_DIR / "signal_inputs"
+    archive.mkdir(exist_ok=True)
+    path = archive / f"weekly-{decision_id}.csv"
+    if not path.exists():
+        panel.to_csv(path)
     target = {row.symbol: round(float(row.weight), 4) for row in res.weights.itertuples()}
     if vix is not None and len(vix):
         res.metadata["vix_last"] = round(float(vix.iloc[-1]), 2)
@@ -308,6 +318,17 @@ def snapshot() -> None:
              ", ".join(f"{p.get('symbol')} {p.get('qty')}" for p in positions) or "none")
 
 
+def log_weekly_skip(meta, target, action, dry_run):
+    append_csv(LOG_DIR / "decisions.csv", {
+        "time_utc": now_utc(), "signal_date": meta.get("as_of", meta.get("weekly_id")),
+        "action": action, "dry_run": dry_run, "max_drift": "",
+        "risk_state": meta.get("risk_state", ""), "vol_scaler": meta.get("vol_scaler", ""),
+        "est_vol": meta.get("vol_20d_estimate", ""), "core_w": meta.get("core_weight", ""),
+        "satellite_w": meta.get("satellite_weight", ""), "target": json.dumps(target,sort_keys=True),
+        "gates": json.dumps({"weekly_id": meta.get("weekly_id"), "reason": action}),
+    })
+
+
 def rebalance(dry_run: bool = False, as_of: Optional[str] = None, force: bool = False) -> None:
     """Compare the account with today's target and, if needed, fix the difference.
 
@@ -323,6 +344,24 @@ def rebalance(dry_run: bool = False, as_of: Optional[str] = None, force: bool = 
     # 1) What SHOULD we hold?
     res, target = compute_signal(as_of)
     meta = res.metadata
+
+    if not meta["execution_session"]:
+        log_weekly_skip(meta,target,"weekly_monitor_only",dry_run)
+        log.info("weekly policy: monitoring only; no allocation decision due")
+        return
+    state_path = RES_DIR / "weekly_execution.json"
+    state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    if state.get("status") == "in_flight":
+        raise RuntimeError("previous execution outcome unresolved; reconcile broker orders before retry")
+    if state.get("weekly_id") == meta["weekly_id"] and not dry_run:
+        log_weekly_skip(meta,target,"weekly_already_completed",dry_run)
+        log.info("weekly target already completed; duplicate is a no-op")
+        return
+
+    if not dry_run:
+        baseline = json.loads((ROOT / "config/evaluation_baseline.json").read_text())
+        if baseline.get("code_sha") != guards.code_fingerprint():
+            raise RuntimeError("execution v2 baseline not activated; run Declare execution v2 baseline workflow")
 
     # 2) What DO we hold?
     am = alpaca()
@@ -374,27 +413,6 @@ def rebalance(dry_run: bool = False, as_of: Optional[str] = None, force: bool = 
             return
         raise SystemExit("guards blocked trading: " + "; ".join(guard.blockers))
 
-    # 2c) RETRY SLOTS. GitHub can drop a scheduled run under load, so the
-    #     workflow offers more than one cron slot per session. Those extra slots
-    #     are only useful if a repeat run is harmless — hence this check: if a
-    #     real decision was already logged in the last 90 minutes, stop here.
-    #     (If the earlier slot was dropped there is no such row, and this run
-    #     behaves like the first one.)
-    if not force:
-        previous = ran_recently(LOG_DIR / "decisions.csv")
-        if previous:
-            log.info("a real run already happened at %s — this is a retry slot, "
-                     "doing nothing (action=skipped_recent_run)", previous)
-            append_csv(LOG_DIR / "decisions.csv", {
-                "time_utc": now_utc(), "signal_date": meta["as_of"], "action": "skipped_recent_run",
-                "dry_run": dry_run, "max_drift": "", "risk_state": meta["risk_state"],
-                "vol_scaler": meta["vol_scaler"], "est_vol": meta["vol_20d_estimate"],
-                "core_w": meta["core_weight"], "satellite_w": meta["satellite_weight"],
-                "target": json.dumps(target, sort_keys=True),
-                "gates": json.dumps({"__note__": f"previous run {previous}"}),
-            })
-            return
-
     # 3) How big is the biggest gap between the two?
     drift = max((abs(target.get(s, 0.0) - current.get(s, 0.0))
                  for s in set(target) | set(current)), default=0.0)
@@ -409,8 +427,34 @@ def rebalance(dry_run: bool = False, as_of: Optional[str] = None, force: bool = 
         action = "dry_run" if dry_run else "rebalance"
         # The framework's executor does the maths: sell first, then buy with the
         # proceeds, respect market hours, never overspend available cash.
-        result = with_retry(lambda: am.execute_portfolio_rebalance(
-            target_weights=target, dry_run=dry_run, market_closed_action="skip"))
+        if not dry_run and not am._is_market_open():
+            log.info("market closed: weekly execution remains available for a later retry")
+            return
+        if not dry_run:
+            state_path.write_text(json.dumps({"weekly_id": meta["weekly_id"], "status": "in_flight"}))
+        # Never automatically retry an order-producing call: timeout may follow acceptance.
+        result = am.execute_portfolio_rebalance(
+            target_weights=target, dry_run=dry_run, market_closed_action="skip")
+        if not dry_run:
+            submitted = result.get("orders") or []
+            state_path.write_text(json.dumps({"weekly_id": meta["weekly_id"], "status": "in_flight",
+                                               "orders": submitted, "time_utc": now_utc()}, default=str))
+            if not submitted:
+                raise RuntimeError("no submitted orders on requested rebalance; reconcile in-flight state")
+            for order in submitted:
+                oid = order.get("order_id")
+                fill = am.wait_for_order_fill(oid, timeout_seconds=60) if oid else None
+                append_csv(LOG_DIR / "order_reconciliation.csv", {
+                    "time_utc": now_utc(), "weekly_id": meta["weekly_id"], "order_id": oid,
+                    "status": fill.status if fill else "unknown",
+                    "filled_quantity": fill.filled_quantity if fill else "",
+                    "average_fill_price": fill.average_fill_price if fill else "",
+                })
+                if fill is None or fill.status != "filled":
+                    raise RuntimeError("order not fully filled; reconcile in-flight state before retry")
+                order["status"] = fill.status
+                order["average_fill_price"] = fill.average_fill_price
+
         if result.get("orders_placed", 0) == 0 and not dry_run:
             # Distinguish "market was shut" from "we looked and nothing to do".
             action = "skipped_market_closed" if not result.get("market_open", True) else "no_orders"
@@ -429,6 +473,10 @@ def rebalance(dry_run: bool = False, as_of: Optional[str] = None, force: bool = 
                 {"as_of": meta["as_of"], "written": now_utc(), "target": target}, indent=2))
     else:
         log.info("no trade: max drift %.3f <= band %.3f", drift, DRIFT_BAND)
+
+    if not dry_run:
+        state_path.write_text(json.dumps({"weekly_id": meta["weekly_id"], "status": "completed",
+                                          "target": target, "time_utc": now_utc()}))
 
     # 5) Write the explanation, whether or not we traded. `gates` records which
     #    up-trend tests passed, so a reviewer can see why the mix looks like it

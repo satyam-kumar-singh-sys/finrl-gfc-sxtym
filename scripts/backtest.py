@@ -67,9 +67,8 @@ def decision_dates(index: pd.DatetimeIndex, freq: str = "W-FRI") -> pd.DatetimeI
     """
     s = pd.Series(index, index=index)
     if freq.upper().startswith("W"):
-        period = s.dt.to_period("W")
-        last = s.groupby(period).last()
-        return pd.DatetimeIndex(last.values)
+        from scripts.weekly_policy import weekly_dates
+        return weekly_dates(index)
     if freq.upper().startswith("M"):
         last = s.groupby(s.dt.to_period("M")).last()
         return pd.DatetimeIndex(last.values)
@@ -85,10 +84,9 @@ def build_targets(close: pd.DataFrame, dates: Iterable[pd.Timestamp],
     each call only receives prices up to that date — that is the no-peeking rule
     enforced in code rather than in good intentions.
     """
-    strat = AdaptiveTrendAllocationStrategy(cfg)
+    from scripts.weekly_policy import replay
     rows = {}
-    for d in dates:
-        res = strat.compute(close.loc[:d])
+    for d, res in replay(close, dates, cfg):
         rows[d] = {r.symbol: r.weight for r in res.weights.itertuples()}
     tgt = pd.DataFrame.from_dict(rows, orient="index").reindex(columns=close.columns).fillna(0.0)
     return tgt.sort_index()

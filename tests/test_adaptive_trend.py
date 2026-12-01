@@ -208,4 +208,4 @@ def test_decision_dates_are_weekly(panel):
     dates = decision_dates(panel.index)
     assert 1 < len(dates) < len(panel)
     assert dates.is_monotonic_increasing
-    assert set(pd.Series(dates).dt.day_of_week) <= {4}   # Fridays only
+    assert set(pd.Series(dates).dt.day_of_week) <= {3, 4}  # Thursday if Friday holiday

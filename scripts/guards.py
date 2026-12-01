@@ -53,6 +53,7 @@ LOGS = ROOT / "logs"
 STRATEGY_FILES = (
     "src/strategies/adaptive_trend.py",
     "scripts/run_daily.py",
+    "scripts/weekly_policy.py",
 )
 
 # Trading is blocked if the target looks anything like this.

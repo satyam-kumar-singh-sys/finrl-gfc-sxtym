@@ -1,0 +1,39 @@
+name: Declare execution v2 baseline
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Declare a NEW forward execution window; preserve old performance"
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: ata-trading
+  cancel-in-progress: false
+jobs:
+  declare:
+    if: inputs.confirm == true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -q -r requirements-live.txt
+      - run: python -m pytest -q tests
+      - run: python -m scripts.activate_execution_v2
+      - name: Publish explicit declaration
+        run: |
+          git config user.name ata-trading-bot
+          git config user.email actions@users.noreply.github.com
+          git add config
+          if ! git diff --cached --quiet; then
+            git commit -m "Declare weekly execution v2 window; preserve prior baseline"
+            git pull --rebase --autostash
+            git push
+          fi

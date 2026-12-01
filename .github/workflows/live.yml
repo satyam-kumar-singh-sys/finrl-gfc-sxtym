@@ -133,6 +133,7 @@ jobs:
       # 7. Save the audit trail (logs/ and results/) back into the repository,
       #    so anyone — including the judges — can read every decision.
       - name: Publish audit trail
+        if: always()
         run: |
           git config user.name  "ata-trading-bot"
           git config user.email "actions@users.noreply.github.com"
