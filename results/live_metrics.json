@@ -17,12 +17,12 @@
     "start": "2026-11-13",
     "end": "2026-12-02",
     "start_equity": 754.3699951171875,
-    "end_equity": 738.4199829101562,
-    "total_return": -0.021143487029270713,
+    "end_equity": 739.5700073242188,
+    "total_return": -0.01961900378960546,
     "max_drawdown": -0.08558134334142586,
     "minimum_sessions_for_annualised": 20,
     "provisional": true,
-    "positive_days": 0.21052631578947367,
+    "positive_days": 0.2631578947368421,
     "note": "provisional: 19 sessions < 20; annualised statistics withheld on purpose"
   }
 }
