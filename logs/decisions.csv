@@ -55,3 +55,4 @@ time_utc,signal_date,action,dry_run,max_drift,risk_state,vol_scaler,est_vol,core
 2026-12-01T05:49:27+00:00,2026-11-30,skipped_recent_run,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""__note__"": ""previous run 2026-12-01T05:03:26+00:00""}"
 2026-12-01T06:08:53+00:00,2026-11-30,skipped_recent_run,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""__note__"": ""previous run 2026-12-01T05:49:27+00:00""}"
 2026-12-01T14:51:42+00:00,2026-11-27,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-11-27"", ""reason"": ""weekly_monitor_only""}"
+2026-12-02T12:41:21+00:00,2026-11-27,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-11-27"", ""reason"": ""weekly_monitor_only""}"
