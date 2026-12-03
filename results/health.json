@@ -1,11 +1,11 @@
 {
-  "checked_at": "2026-12-02T17:28:54+00:00",
+  "checked_at": "2026-12-03T21:13:24+00:00",
   "ok": true,
   "checks": [
     {
       "name": "fresh_data",
       "ok": true,
-      "detail": "last snapshot 2026-12-02 (0 calendar days old; tolerance 5)"
+      "detail": "last snapshot 2026-12-03 (0 calendar days old; tolerance 5)"
     },
     {
       "name": "run_cadence",
