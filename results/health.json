@@ -1,16 +1,16 @@
 {
-  "checked_at": "2026-12-03T21:34:40+00:00",
+  "checked_at": "2026-12-04T10:50:01+00:00",
   "ok": true,
   "checks": [
     {
       "name": "fresh_data",
       "ok": true,
-      "detail": "last snapshot 2026-12-03 (0 calendar days old; tolerance 5)"
+      "detail": "last snapshot 2026-12-04 (0 calendar days old; tolerance 5)"
     },
     {
       "name": "run_cadence",
       "ok": true,
-      "detail": "44 decisions in the last 14 days (want >= 6)"
+      "detail": "41 decisions in the last 14 days (want >= 6)"
     },
     {
       "name": "drawdown_budget",
