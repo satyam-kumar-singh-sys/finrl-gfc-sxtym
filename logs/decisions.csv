@@ -76,3 +76,4 @@ time_utc,signal_date,action,dry_run,max_drift,risk_state,vol_scaler,est_vol,core
 2026-12-09T14:51:54+00:00,2026-12-04,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-12-04"", ""reason"": ""weekly_monitor_only""}"
 2026-12-10T05:15:37+00:00,2026-12-04,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-12-04"", ""reason"": ""weekly_monitor_only""}"
 2026-12-10T05:44:33+00:00,2026-12-04,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-12-04"", ""reason"": ""weekly_monitor_only""}"
+2026-12-10T05:57:54+00:00,2026-12-04,weekly_monitor_only,False,,defensive,1.0,0.0,0.0,0.0,"{""BIL"": 0.98}","{""weekly_id"": ""2026-12-04"", ""reason"": ""weekly_monitor_only""}"
