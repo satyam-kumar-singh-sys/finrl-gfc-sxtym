@@ -1,6 +1,6 @@
 ## Bot health
 
-- ✅ **fresh_data** — last snapshot 2026-12-10 (0 calendar days old; tolerance 5)
+- ✅ **fresh_data** — last snapshot 2026-12-11 (0 calendar days old; tolerance 5)
 - ✅ **run_cadence** — 37 decisions in the last 14 days (want >= 6)
 - ✅ **drawdown_budget** — worst drawdown -3.16% (alert below -18.6% = 1.5x the backtest's -12.4%)
 - ✅ **trading_activity** — live start not declared; skipped
